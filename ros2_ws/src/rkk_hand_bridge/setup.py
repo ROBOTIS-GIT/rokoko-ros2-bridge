@@ -22,6 +22,7 @@ setup(
     entry_points={
         "console_scripts": [
             "bridge_node = rkk_hand_bridge.bridge_node:main",
+            "hand_joint_pos = rkk_hand_bridge.hand_joint_pos_node:main",
         ],
     },
 )
