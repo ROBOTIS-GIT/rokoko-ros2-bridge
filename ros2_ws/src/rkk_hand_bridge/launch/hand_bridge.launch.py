@@ -1,5 +1,6 @@
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument
+from launch.conditions import IfCondition
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 
@@ -40,4 +41,15 @@ def generate_launch_description():
         output="screen",
         parameters=[{name: LaunchConfiguration(name) for name in PARAMETERS}],
     )
-    return LaunchDescription(args + [node])
+
+    # 26 OpenXR joints -> 21 MediaPipe points on /<side>_hand/hand_joint_pos for the ROBOTIS hand retargeting
+    hand21_arg = DeclareLaunchArgument("publish_hand_joint_pos", default_value="true")
+    hand21 = Node(
+        package="rkk_hand_bridge",
+        executable="hand_joint_pos",
+        name="rkk_hand_joint_pos",
+        output="screen",
+        parameters=[{"input_topic": "/rkk_hand_bridge/hand/joints"}],
+        condition=IfCondition(LaunchConfiguration("publish_hand_joint_pos")),
+    )
+    return LaunchDescription(args + [node, hand21_arg, hand21])

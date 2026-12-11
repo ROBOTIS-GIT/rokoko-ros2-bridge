@@ -157,7 +157,7 @@ from. The workspace holds three packages:
 | Package | Contents |
 | --- | --- |
 | `rkk_hand_msgs` | the message definitions |
-| `rkk_hand_bridge` | the bridge node |
+| `rkk_hand_bridge` | the bridge node, and the 21-point converter for the ROBOTIS hand |
 | `rkk_hand_bringup` | launch files for the whole chain |
 
 Run the tests with:
@@ -305,6 +305,28 @@ and a daemon from another distro crashes the CLI.
 Joints are in `XrHandJointEXT` order and match `joint_names` in the
 description.
 
+### 21-point hands for the ROBOTIS hand retargeting
+
+`hand_bridge.launch.py` also starts `hand_joint_pos`, which converts each
+26-joint frame to the 21 MediaPipe hand points that the ROBOTIS hand
+retargeting reads:
+
+| Name | Type | Notes |
+| --- | --- | --- |
+| `/left_hand/hand_joint_pos` | `robotis_interfaces/HandJoints` | one per solved left-hand frame: 21 points |
+| `/right_hand/hand_joint_pos` | `robotis_interfaces/HandJoints` | one per solved right-hand frame: 21 points |
+
+The 21 points are the wrist and the 4 joints of each finger (the palm and
+the 4 finger metacarpals are dropped), in MediaPipe order. They are in a
+hand frame built from the joint positions only: origin at the wrist, +z
+toward the middle finger base, +y toward the little finger (left hand) or
+the thumb (right hand), +x out of the palm. A recording exported from
+Rokoko Studio as FBX gives the same points.
+
+The converter needs `robotis_interfaces` (from the ROBOTIS hand packages)
+in the same or an underlay workspace. Without it, start the bridge with
+`publish_hand_joint_pos:=false`.
+
 The `hand` field carries one of the constants defined on the message —
 `HAND_UNKNOWN` (0), `HAND_LEFT` (1) or `HAND_RIGHT` (2). Compare against
 the constants rather than the numbers: 0 is reserved for unknown so that a
@@ -432,6 +454,7 @@ there and rebuild to change them permanently.
 | `spawn_solver` | `true` | start the solver, or attach to a running one |
 | `config` | *(packaged file)* | upstream config file, see below |
 | `rviz` | `false` | open RViz alongside the bridge |
+| `publish_hand_joint_pos` | `true` | start the 21-point converter (from `hand_bridge.launch.py`) |
 
 ### Upstream config file
 
