@@ -1,7 +1,8 @@
 import numpy as np
 import pytest
 
-from rkk_hand_bridge.hand21 import INDEX_MCP, LITTLE_MCP, MIDDLE_MCP, WRIST, XR_NAMES, XR_TO_MP, to_hand21
+from rkk_hand_bridge.hand21 import (INDEX_MCP, LITTLE_MCP, MIDDLE_MCP, WRIST, XR_NAMES, XR_TO_MP, to_hand21,
+                                   to_hand21_coil)
 
 
 def _hand(seed=0):
@@ -41,3 +42,23 @@ def test_independent_of_world_pose(side):
     p = _hand(1)
     moved = p @ _rotation(2).T + [0.4, -1.2, 0.9]
     assert np.allclose(to_hand21(p, side), to_hand21(moved, side), atol=1e-9)
+
+
+def test_coil_keeps_positions_in_mediapipe_order():
+    p = _hand(3) + [0.7, -0.07, -0.22]
+    np.testing.assert_array_equal(to_hand21_coil(p), p[XR_TO_MP])
+
+
+@pytest.mark.parametrize("side", ["left", "right"])
+def test_coil_points_in_the_hand_frame_are_the_retargeting_points(side):
+    p = _hand(4) @ _rotation(5).T + [0.7, -0.07, -0.22]
+    spread = np.zeros(26, dtype=int)
+    spread[XR_TO_MP] = np.arange(21)
+    assert np.allclose(to_hand21(to_hand21_coil(p)[spread], side), to_hand21(p, side), atol=1e-12)
+
+
+@pytest.mark.parametrize("wrist", [(0.0, 0.0, 0.0), (6.2e-17, -1.1e-17, 0.0)])
+def test_coil_wrist_at_origin_means_no_coil(wrist):
+    p = _hand(6)
+    p[XR_NAMES.index("wrist")] = wrist  # 1e-17: rounding after the Coil Pro is switched off
+    assert to_hand21_coil(p) is None

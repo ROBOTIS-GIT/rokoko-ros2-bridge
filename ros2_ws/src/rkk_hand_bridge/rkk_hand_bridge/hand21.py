@@ -19,12 +19,7 @@ WRIST, INDEX_MCP, MIDDLE_MCP, LITTLE_MCP = 0, 5, 9, 17
 
 
 def to_hand21(xr_positions, side):
-    """Return the 21 hand points (21, 3) in the hand frame of the retargeting from 26 OpenXR joint positions.
-
-    Hand frame: origin at the wrist, +z toward the middle finger base, +y toward the little finger (left hand) or the
-    thumb (right hand), +x = y cross z, out of the palm. The axes come from the joint positions only, so the result
-    does not depend on the glove's wrist orientation or on the world frame.
-    """
+    """Return the 21 points in the hand frame: wrist origin, +z to middle base, +y to little (left) / thumb (right)."""
     p = np.asarray(xr_positions, dtype=np.float64)[XR_TO_MP]
     z = p[MIDDLE_MCP] - p[WRIST]
     z /= np.linalg.norm(z)
@@ -34,3 +29,9 @@ def to_hand21(xr_positions, side):
     y = across - (across @ z) * z
     y /= np.linalg.norm(y)
     return (p - p[WRIST]) @ np.stack([np.cross(y, z), y, z]).T
+
+
+def to_hand21_coil(xr_positions):
+    """Return the 21 hand points in the Coil Pro frame, or None without a Coil Pro (wrist at the origin)."""
+    p = np.asarray(xr_positions, dtype=np.float64)[XR_TO_MP]
+    return None if np.allclose(p[WRIST], 0.0) else p

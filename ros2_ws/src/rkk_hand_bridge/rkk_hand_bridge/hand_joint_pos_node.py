@@ -31,7 +31,8 @@ class HandJointPos(Node):
             return
         points = to_hand21([(j.position.x, j.position.y, j.position.z) for j in msg.joints], side)
         out = HandJoints()
-        out.header = msg.header
+        out.header.stamp = msg.header.stamp
+        out.header.frame_id = f"rkk_{side}_hand"
         out.joints = [Point32(x=x, y=y, z=z) for x, y, z in points.tolist()]
         self.pubs[side].publish(out)
 
