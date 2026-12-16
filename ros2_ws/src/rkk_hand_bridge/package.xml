@@ -20,7 +20,7 @@
 
   <!-- hand_joint_pos: 21-point hands for the ROBOTIS hand retargeting -->
   <exec_depend>python3-numpy</exec_depend>
-  <exec_depend>robotis_interfaces</exec_depend>
+  <exec_depend version_gte="1.3.3">robotis_interfaces</exec_depend>
 
   <test_depend>python3-pytest</test_depend>
 
