@@ -37,6 +37,7 @@ _UNSUPPORTED_HELP = {
     rgmp.MISSING_OPENXR_GROUP: (
         "no joints_openxr group; start the solver with --emit-openxr"
     ),
+    rgmp.MISSING_ELBOW_GROUP: "no joints_local or joints_world group with the forearm",
 }
 
 
@@ -263,6 +264,8 @@ class BridgeNode(Node):
         msg.device_id = frame.device_id
         msg.timestamp_us = frame.timestamp_us
         msg.joints = [_to_pose(position, orientation) for position, orientation in converted]
+        x, y, z = fc.q_rotate(fc.q_mul(converter.rotation(), fc.LTP_NED_TO_XR_BASE), frame.elbow)
+        msg.elbow = Point(x=x, y=y, z=z)
         self._joints_pub.publish(msg)
 
         if self.get_parameter("publish_tf").value:

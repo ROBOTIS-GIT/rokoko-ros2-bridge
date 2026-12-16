@@ -52,4 +52,13 @@ def generate_launch_description():
         parameters=[{"input_topic": "/rkk_hand_bridge/hand/joints"}],
         condition=IfCondition(LaunchConfiguration("publish_hand_joint_pos")),
     )
-    return LaunchDescription(args + [node, hand21_arg, hand21])
+    # the same 21 points in the Coil Pro frame on /coil/<side>_hand/hand_joint_pos
+    coil_hand21 = Node(
+        package="rkk_hand_bridge",
+        executable="coil_hand_joint_pos",
+        name="rkk_coil_hand_joint_pos",
+        output="screen",
+        parameters=[{"input_topic": "/rkk_hand_bridge/hand/joints"}],
+        condition=IfCondition(LaunchConfiguration("publish_hand_joint_pos")),
+    )
+    return LaunchDescription(args + [node, hand21_arg, hand21, coil_hand21])

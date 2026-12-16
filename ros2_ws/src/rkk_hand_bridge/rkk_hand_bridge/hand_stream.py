@@ -4,6 +4,7 @@ queue of stale ones."""
 
 import json
 import socket
+import dataclasses
 import struct
 import threading
 
@@ -31,6 +32,7 @@ class HandStream:
         self._cond = threading.Condition()
         self._hands = {}
         self._frames = {}
+        self._elbows = {}  # device_id -> (timestamp_us, elbow)
         self._generation = 0
         self._warned = set()
 
@@ -144,12 +146,20 @@ class HandStream:
             self._cond.notify_all()
 
     def _on_data(self, payload: bytes):
-        device_id, group_id, _ = rgmp.decode_data_header(payload)
+        device_id, group_id, timestamp_us = rgmp.decode_data_header(payload)
         with self._cond:
             definition = self._hands.get(device_id)
-        if definition is None or group_id != definition.group_id:
+        if definition is None:
             return
-        frame = rgmp.decode_data(payload)
+        if group_id == definition.elbow_group_id:
+            self._elbows[device_id] = (timestamp_us, rgmp.decode_elbow(payload))
+            return
+        if group_id != definition.group_id:
+            return
+        stamp, elbow = self._elbows.pop(device_id, (None, None))
+        if stamp != timestamp_us:
+            return
+        frame = dataclasses.replace(rgmp.decode_data(payload), elbow=elbow)
         with self._cond:
             self._frames[device_id] = frame
             self._generation += 1
