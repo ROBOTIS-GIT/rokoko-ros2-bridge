@@ -83,3 +83,8 @@ def test_convert_all_matches_converting_one_at_a_time():
     assert converter.convert_all(poses) == [
         converter.convert(p.position, p.orientation) for p in poses
     ]
+
+
+def test_ltp_ned_to_xr_base_matches_the_solver():
+    # measured: the solver's joints_world positions (x, y, z) are its joints_openxr positions (x, -z, y)
+    assert fc.q_rotate(fc.LTP_NED_TO_XR_BASE, (1.0, 2.0, 3.0)) == pytest.approx((1.0, -3.0, 2.0))

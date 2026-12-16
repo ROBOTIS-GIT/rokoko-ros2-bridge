@@ -296,7 +296,7 @@ and a daemon from another distro crashes the CLI.
 | Name | Type | Notes |
 | --- | --- | --- |
 | `/rkk_hand_bridge/hand/description` | `rkk_hand_msgs/HandDescription` | one per hand, latched: device id, handedness, joint names and radii |
-| `/rkk_hand_bridge/hand/joints` | `rkk_hand_msgs/HandJoints` | one per solved frame: 26 joint poses |
+| `/rkk_hand_bridge/hand/joints` | `rkk_hand_msgs/HandJoints` | one per solved frame: 26 joint poses and the elbow |
 | `/rkk_hand_bridge/hand/markers` | `visualization_msgs/MarkerArray` | RViz drawing, off unless `publish_markers` is set |
 | `/tf` | `tf2_msgs/TFMessage` | one transform per joint, off unless `publish_tf` is set |
 | `/diagnostics` | `diagnostic_msgs/DiagnosticArray` | per-hand health, published every second |
@@ -315,6 +315,8 @@ retargeting reads:
 | --- | --- | --- |
 | `/left_hand/hand_joint_pos` | `robotis_interfaces/HandJoints` | one per solved left-hand frame: 21 points, frame `rkk_left_hand` |
 | `/right_hand/hand_joint_pos` | `robotis_interfaces/HandJoints` | one per solved right-hand frame: 21 points, frame `rkk_right_hand` |
+| `/left_hand/hand_arm_joint_pos` | `robotis_interfaces/HandArmJoints` | the same 21 points and the elbow, frame `rkk_left_hand` |
+| `/right_hand/hand_arm_joint_pos` | `robotis_interfaces/HandArmJoints` | the same 21 points and the elbow, frame `rkk_right_hand` |
 
 The 21 points are the wrist and the 4 joints of each finger (the palm and
 the 4 finger metacarpals are dropped), in MediaPipe order. They are in a
@@ -322,6 +324,8 @@ hand frame built from the joint positions only: origin at the wrist, +z
 toward the middle finger base, +y toward the little finger (left hand) or
 the thumb (right hand), +x out of the palm. A recording exported from
 Rokoko Studio as FBX gives the same points.
+
+The elbow is the solver's estimate, not a measurement.
 
 The converter needs `robotis_interfaces` (from the ROBOTIS hand packages)
 in the same or an underlay workspace. Without it, start the bridge with
@@ -339,6 +343,8 @@ points, in the same order, without moving them into the hand frame:
 | --- | --- | --- |
 | `/coil/left_hand/hand_joint_pos` | `robotis_interfaces/HandJoints` | left hand, frame `rkk_coil_pro` (origin at the Coil Pro), only while a Coil Pro tracks it |
 | `/coil/right_hand/hand_joint_pos` | `robotis_interfaces/HandJoints` | right hand, frame `rkk_coil_pro` (origin at the Coil Pro), only while a Coil Pro tracks it |
+| `/coil/left_hand/hand_arm_joint_pos` | `robotis_interfaces/HandArmJoints` | the same 21 points and the elbow, left hand, frame `rkk_coil_pro` |
+| `/coil/right_hand/hand_arm_joint_pos` | `robotis_interfaces/HandArmJoints` | the same 21 points and the elbow, right hand, frame `rkk_coil_pro` |
 
 Use these for anything that relates the two hands (distances, contact), and
 keep `/<side>_hand/hand_joint_pos` for the retargeting: it is the same

@@ -62,3 +62,11 @@ def test_coil_wrist_at_origin_means_no_coil(wrist):
     p = _hand(6)
     p[XR_NAMES.index("wrist")] = wrist  # 1e-17: rounding after the Coil Pro is switched off
     assert to_hand21_coil(p) is None
+
+
+@pytest.mark.parametrize("side", ["left", "right"])
+def test_extra_points_move_with_the_hand_frame(side):
+    p, elbow, turn = _hand(6), np.array([0.01, -0.28, 0.03]), _rotation(7)
+    points = to_hand21(p, side, elbow)
+    assert np.allclose(points[:21], to_hand21(p, side))
+    assert np.allclose(points, to_hand21(p @ turn.T + 0.5, side, turn @ elbow + 0.5), atol=1e-9)

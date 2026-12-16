@@ -15,6 +15,7 @@ RADIUS_LABEL = "joint_radius"
 XR_PREFIX = "xr_"
 
 MISSING_OPENXR_GROUP = "missing_joints_openxr"
+MISSING_ELBOW_GROUP = "missing_elbow_group"
 WRONG_JOINT_COUNT = "wrong_joint_count"
 
 _POSE_SIZE = 28  # FLOAT[7]: position + quaternion, 4 bytes each
@@ -35,6 +36,7 @@ class Definition:
     group_id: int
     joint_names: tuple[str, ...]
     joint_radii: tuple[float, ...]
+    elbow_group_id: int  # joints_local or joints_world, whose first transform is the forearm
 
 
 @dataclass(frozen=True)
@@ -43,6 +45,7 @@ class DataFrame:
     group_id: int
     timestamp_us: int
     joints: tuple[Pose, ...]
+    elbow: tuple[float, float, float] | None = None
 
 
 @dataclass(frozen=True)
@@ -70,7 +73,8 @@ def decode_definition(payload: bytes) -> Definition | None:
     if definition.get("device_type") != DEVICE_TYPE:
         return None
 
-    group_id, group = _find_group(definition.get("groups") or [])
+    groups = definition.get("groups") or []
+    group_id, group = _find_group(groups)
     if group is None:
         return None
 
@@ -78,6 +82,9 @@ def decode_definition(payload: bytes) -> Definition | None:
         stream["target_frame"].removeprefix(XR_PREFIX) for stream in group["streams"]
     )
     if len(joint_names) != JOINT_COUNT:
+        return None
+    elbow_group_id = _find_elbow_group(groups)
+    if elbow_group_id is None:
         return None
     radii = _radii_by_joint(definition.get("static_data") or [])
 
@@ -89,6 +96,7 @@ def decode_definition(payload: bytes) -> Definition | None:
         group_id=group_id,
         joint_names=joint_names,
         joint_radii=tuple(radii.get(name, 0.0) for name in joint_names),
+        elbow_group_id=elbow_group_id,
     )
 
 
@@ -98,19 +106,31 @@ def describe_unsupported(payload: bytes) -> str | None:
     definition = json.loads(payload)
     if definition.get("device_type") != DEVICE_TYPE:
         return None
-    _, group = _find_group(definition.get("groups") or [])
+    groups = definition.get("groups") or []
+    _, group = _find_group(groups)
     if group is None:
         return MISSING_OPENXR_GROUP
     count = len(group.get("streams") or [])
-    return None if count == JOINT_COUNT else f"{WRONG_JOINT_COUNT}:{count}"
+    if count != JOINT_COUNT:
+        return f"{WRONG_JOINT_COUNT}:{count}"
+    return MISSING_ELBOW_GROUP if _find_elbow_group(groups) is None else None
 
 
-def _find_group(groups: list) -> tuple[int, dict | None]:
+def _find_group(groups: list, name: str = GROUP_NAME) -> tuple[int, dict | None]:
     for index, group in enumerate(groups):
-        if group.get("name") == GROUP_NAME:
+        if group.get("name") == name:
             # The wire id is the array index unless the group states one.
             return group.get("group_id", group.get("id", index)), group
     return -1, None
+
+
+def _find_elbow_group(groups: list) -> int | None:
+    for name in ("joints_local", "joints_world"):
+        group_id, group = _find_group(groups, name)
+        streams = (group or {}).get("streams") or []
+        if streams and streams[0]["target_frame"].endswith("_fore_arm"):
+            return group_id
+    return None
 
 
 def _radii_by_joint(static_data: list) -> dict:
@@ -133,6 +153,10 @@ def decode_data(payload: bytes) -> DataFrame:
         for i in range(JOINT_COUNT)
     )
     return DataFrame(device_id, group_id, timestamp_us, joints)
+
+
+def decode_elbow(payload: bytes) -> tuple[float, float, float]:
+    return _decode_pose(payload, _DATA_HEADER_SIZE).position
 
 
 def _decode_pose(payload: bytes, offset: int) -> Pose:

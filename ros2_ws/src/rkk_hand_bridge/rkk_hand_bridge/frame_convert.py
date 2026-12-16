@@ -24,6 +24,8 @@ def axis_angle(axis: Vec3, angle_rad: float) -> Quat:
 
 # Y-up to Z-up: +90 degrees about X, leaving X untouched.
 XR_BASE_TO_ROS: Quat = axis_angle((1.0, 0.0, 0.0), math.pi / 2.0)
+# The solver's LTP_NED (Z-down) to xr_base is the same turn.
+LTP_NED_TO_XR_BASE: Quat = XR_BASE_TO_ROS
 
 
 def q_mul(a: Quat, b: Quat) -> Quat:

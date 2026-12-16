@@ -18,8 +18,8 @@ XR_TO_MP = np.array([XR_NAMES.index(n) for n in MP_FROM_XR])
 WRIST, INDEX_MCP, MIDDLE_MCP, LITTLE_MCP = 0, 5, 9, 17
 
 
-def to_hand21(xr_positions, side):
-    """Return the 21 points in the hand frame: wrist origin, +z to middle base, +y to little (left) / thumb (right)."""
+def to_hand21(xr_positions, side, *extra):
+    """The 21 points, then extra, in the hand frame: wrist origin, +z to middle base, +y to little (L) / thumb (R)."""
     p = np.asarray(xr_positions, dtype=np.float64)[XR_TO_MP]
     z = p[MIDDLE_MCP] - p[WRIST]
     z /= np.linalg.norm(z)
@@ -28,7 +28,8 @@ def to_hand21(xr_positions, side):
         across = -across
     y = across - (across @ z) * z
     y /= np.linalg.norm(y)
-    return (p - p[WRIST]) @ np.stack([np.cross(y, z), y, z]).T
+    points = np.vstack([p, np.reshape(np.asarray(extra, dtype=np.float64), (-1, 3))])
+    return (points - p[WRIST]) @ np.stack([np.cross(y, z), y, z]).T
 
 
 def to_hand21_coil(xr_positions):

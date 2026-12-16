@@ -1,7 +1,7 @@
 """Each hand-frame message names its own hand frame."""
 
 import rclpy
-from geometry_msgs.msg import Pose
+from geometry_msgs.msg import Point, Pose
 from rkk_hand_msgs.msg import HandJoints as RokokoHandJoints
 
 from rkk_hand_bridge.hand21 import XR_NAMES
@@ -30,6 +30,22 @@ def test_frame_id_per_hand():
         node.on_hand(_frame(RokokoHandJoints.HAND_RIGHT))
         assert [m.header.frame_id for m in sent["left"] + sent["right"]] == ["rkk_left_hand", "rkk_right_hand"]
         assert sent["left"][0].header.stamp.sec == 7
+        node.destroy_node()
+    finally:
+        rclpy.shutdown()
+
+
+def test_the_elbow_goes_out_in_the_hand_frame():
+    rclpy.init()
+    try:
+        node = HandJointPos()
+        sent = []
+        node.arm_pubs["left"].publish = sent.append
+        msg = _frame(RokokoHandJoints.HAND_LEFT)
+        msg.elbow = Point(y=-0.28)
+        node.on_hand(msg)
+        assert sent[0].header.frame_id == "rkk_left_hand" and len(sent[0].joints) == 21
+        assert abs(sent[0].elbow.z + 0.28) < 1e-6
         node.destroy_node()
     finally:
         rclpy.shutdown()

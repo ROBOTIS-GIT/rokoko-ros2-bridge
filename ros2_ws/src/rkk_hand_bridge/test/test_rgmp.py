@@ -89,7 +89,7 @@ def _openxr_group(names=JOINT_NAMES):
 
 
 def test_decode_definition_extracts_joints_and_radii():
-    groups = [{"name": "joints_local", "streams": []}, _openxr_group()]
+    groups = [{"name": "joints_local", "streams": []}, _openxr_group(), _elbow_group("joints_world")]
     static_data = [
         {"custom_label": "joint_radius", "target_frame": "xr_palm", "value": 0.025},
     ]
@@ -141,5 +141,26 @@ def test_decode_disconnect_extracts_device_id():
 def test_a_group_that_states_its_id_is_believed_over_its_index():
     group = _openxr_group()
     group["group_id"] = 9
-    definition = rgmp.decode_definition(_definition(groups=[{"name": "x"}, group]))
+    definition = rgmp.decode_definition(_definition(groups=[{"name": "x"}, group, _elbow_group("joints_local")]))
     assert definition.group_id == 9
+
+
+def _elbow_group(name, first="right_fore_arm"):
+    return {"name": name, "streams": [{"target_frame": first}, {"target_frame": "right_hand"}]}
+
+
+@pytest.mark.parametrize("name", ["joints_local", "joints_world"])
+def test_the_elbow_group_starts_with_the_forearm(name):
+    groups = [_openxr_group(), _elbow_group(name)]
+    assert rgmp.decode_definition(_definition(groups=groups)).elbow_group_id == 1
+
+
+def test_a_hand_without_the_elbow_group_is_unsupported():
+    payload = _definition(groups=[_openxr_group(), _elbow_group("joints_local", first="right_hand")])
+    assert rgmp.decode_definition(payload) is None
+    assert rgmp.describe_unsupported(payload) == rgmp.MISSING_ELBOW_GROUP
+
+
+def test_decode_elbow_reads_the_first_position():
+    payload = struct.pack("<IIQ", 7, 0, 1) + _pose_bytes((1.0, 2.0, 3.0), (0.0, 0.0, 0.0, 1.0))
+    assert rgmp.decode_elbow(payload) == (1.0, 2.0, 3.0)

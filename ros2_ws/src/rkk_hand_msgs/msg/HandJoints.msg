@@ -10,3 +10,4 @@ uint8 hand
 uint32 device_id
 uint64 timestamp_us            # source glove clock, not header.stamp
 geometry_msgs/Pose[26] joints  # XrHandJointEXT order, matches HandDescription.joint_names
+geometry_msgs/Point elbow      # solver's elbow estimate, in the frame of joints

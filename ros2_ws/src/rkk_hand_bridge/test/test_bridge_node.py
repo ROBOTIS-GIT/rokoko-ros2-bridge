@@ -75,16 +75,24 @@ def _definition_bytes(device_id=7, hand="right"):
             "timestamp_epoch": "unix_epoch",
             "device_info": {"hand": hand},
             "static_data": [],
-            "groups": [{"name": "joints_openxr", "streams": streams}],
+            "groups": [{"name": "joints_openxr", "streams": streams}, _ELBOW_GROUP],
         }
     ).encode()
     return _frame(rgmp.MSG_DEFINITION, payload)
 
 
+_ELBOW_GROUP = {"name": "joints_local", "streams": [{"target_frame": "right_fore_arm"}]}
+_POSE = struct.pack("<7f", 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0)
+
+
+def _solve_bytes(device_id, group_id, timestamp_us, poses):
+    """The elbow-group frame, then the openxr-group frame, of one solve."""
+    elbow = _frame(rgmp.MSG_DATA, struct.pack("<IIQ", device_id, 1, timestamp_us) + _POSE)
+    return elbow + _frame(rgmp.MSG_DATA, struct.pack("<IIQ", device_id, group_id, timestamp_us) + poses)
+
+
 def _data_bytes(device_id=7, group_id=0, timestamp_us=1_000_000):
-    pose = struct.pack("<7f", 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0)
-    payload = struct.pack("<IIQ", device_id, group_id, timestamp_us) + pose * rgmp.JOINT_COUNT
-    return _frame(rgmp.MSG_DATA, payload)
+    return _solve_bytes(device_id, group_id, timestamp_us, _POSE * rgmp.JOINT_COUNT)
 
 
 def _disconnect_bytes(device_id=7):
@@ -733,8 +741,7 @@ def _data_bytes_facing(device_id, yaw_deg, group_id=0, timestamp_us=1_000_000):
     poses = b"".join(
         wrist if i == wrist_index else identity for i in range(rgmp.JOINT_COUNT)
     )
-    payload = struct.pack("<IIQ", device_id, group_id, timestamp_us) + poses
-    return _frame(rgmp.MSG_DATA, payload)
+    return _solve_bytes(device_id, group_id, timestamp_us, poses)
 
 
 def _two_hands(sock, executor, node, left_yaw_deg, right_yaw_deg):

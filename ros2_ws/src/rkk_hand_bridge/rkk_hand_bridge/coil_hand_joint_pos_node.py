@@ -1,14 +1,13 @@
-"""Publish the hands of the bridge in the Coil Pro frame as /coil/<side>_hand/hand_joint_pos."""
+"""Publish the hands of the bridge in the Coil Pro frame as /coil/<side>_hand/hand_joint_pos and hand_arm_joint_pos."""
 
 import rclpy
-from geometry_msgs.msg import Point32
 from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from rkk_hand_msgs.msg import HandJoints as RokokoHandJoints
-from robotis_interfaces.msg import HandJoints
+from robotis_interfaces.msg import HandArmJoints, HandJoints
 
 from rkk_hand_bridge.hand21 import to_hand21_coil
-from rkk_hand_bridge.hand_joint_pos_node import SENSOR_QOS, SIDES
+from rkk_hand_bridge.hand_joint_pos_node import SENSOR_QOS, SIDES, to_point32, with_elbow
 
 
 class CoilHandJointPos(Node):
@@ -19,6 +18,8 @@ class CoilHandJointPos(Node):
         topic = self.declare_parameter("input_topic", "/rkk_hand_bridge/hand/joints").value
         self.pubs = {side: self.create_publisher(HandJoints, f"/coil/{side}_hand/hand_joint_pos", SENSOR_QOS)
                      for side in SIDES.values()}
+        self.arm_pubs = {side: self.create_publisher(HandArmJoints, f"/coil/{side}_hand/hand_arm_joint_pos", SENSOR_QOS)
+                         for side in SIDES.values()}
         self.tracking = {side: None for side in SIDES.values()}
         self.create_subscription(RokokoHandJoints, topic, self.on_hand, SENSOR_QOS)
 
@@ -40,8 +41,9 @@ class CoilHandJointPos(Node):
         out = HandJoints()
         out.header.stamp = msg.header.stamp
         out.header.frame_id = "rkk_coil_pro"
-        out.joints = [Point32(x=x, y=y, z=z) for x, y, z in points.tolist()]
+        out.joints = to_point32(points)
         self.pubs[side].publish(out)
+        self.arm_pubs[side].publish(with_elbow(out, (msg.elbow.x, msg.elbow.y, msg.elbow.z)))
 
 
 def main(args=None):

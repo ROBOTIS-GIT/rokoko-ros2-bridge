@@ -67,7 +67,7 @@ def _frame(msg_prefix: int, payload: bytes) -> bytes:
 
 def _definition_bytes(device_id=7, hand="right", group_id_padding=0) -> bytes:
     streams = [{"target_frame": f"xr_{name}"} for name in JOINT_NAMES]
-    groups = [{"name": "joints_openxr", "streams": streams}]
+    groups = [{"name": "joints_openxr", "streams": streams}, _elbow_group()]
     if group_id_padding:
         groups = [{"name": "joints_local", "streams": []}] * group_id_padding + groups
     payload = json.dumps(
@@ -83,10 +83,17 @@ def _definition_bytes(device_id=7, hand="right", group_id_padding=0) -> bytes:
     return _frame(rgmp.MSG_DEFINITION, payload)
 
 
-def _data_bytes(device_id=7, group_id=0, timestamp_us=1) -> bytes:
-    pose = struct.pack("<7f", 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0)
+def _elbow_group():
+    return {"name": "joints_world", "streams": [{"target_frame": "right_fore_arm"}]}
+
+
+def _data_bytes(device_id=7, group_id=0, timestamp_us=1, elbow_group_id=1, elbow_stamp=None) -> bytes:
+    """The elbow-group frame, then the openxr-group frame, of one solve."""
+    pose = struct.pack("<7f", 1.0, 2.0, 3.0, 0.0, 0.0, 0.0, 1.0)
+    stamp = timestamp_us if elbow_stamp is None else elbow_stamp
+    elbow = struct.pack("<IIQ", device_id, elbow_group_id, stamp) + pose
     payload = struct.pack("<IIQ", device_id, group_id, timestamp_us) + pose * rgmp.JOINT_COUNT
-    return _frame(rgmp.MSG_DATA, payload)
+    return _frame(rgmp.MSG_DATA, elbow) + _frame(rgmp.MSG_DATA, payload)
 
 
 def _disconnect_bytes(device_id=7) -> bytes:
@@ -105,6 +112,27 @@ def test_definition_and_data_populate_hands_and_latest():
         assert stream.hands()[7].hand == "right"
     finally:
         stream.stop()
+
+
+def _latest_after(data: bytes, frames: int):
+    stream = HandStream("h", 0, connect=lambda: FakeSocket(data))
+    stream.start()
+    try:
+        seen = 0
+        while seen < frames:
+            seen = stream.wait(seen, timeout=2.0)
+        return stream.latest()[7]
+    finally:
+        stream.stop()
+
+
+def test_the_elbow_of_the_same_solve_is_attached():
+    assert _latest_after(_definition_bytes() + _data_bytes(timestamp_us=5), 2).elbow == (1.0, 2.0, 3.0)
+
+
+def test_a_frame_without_the_elbow_of_its_solve_is_dropped():
+    data = _definition_bytes() + _data_bytes(timestamp_us=5, elbow_stamp=4) + _data_bytes(timestamp_us=6)
+    assert _latest_after(data, 2).timestamp_us == 6
 
 
 def test_data_for_a_different_group_is_ignored():
